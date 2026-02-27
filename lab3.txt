@@ -1,0 +1,49 @@
+CREATE TABLE Groups
+    ( GroupID     NUMBER(5) NOT NULL, 
+	GroupName    VARCHAR2(50) NOT NULL,
+       CONSTRAINT  pk_group PRIMARY KEY (GroupID) ,
+    	CONSTRAINT unq_groupname UNIQUE(GroupName) ,
+    );
+
+COMMENT ON TABLE Groups IS '';
+COMMENT ON COLUMN Groups.GroupID IS '';
+COMMENT ON COLUMN Groups.GroupName IS '';
+
+
+===========================Студент======================================
+CREATE TABLE Students
+    ( StudentID     NUMBER(6) NOT NULL, 
+	FullName VARCHAR2(100) NOT NULL,
+	GroupID     NUMBER(5) NOT NULL, 
+       CONSTRAINT  pk_student PRIMARY KEY (StudentID) ,
+    	CONSTRAINT fk_student_group FOREIGN KEY(GroupID) 
+		REFERENCES Groups(GroupID) ON DELETE CASCADE
+    );
+
+COMMENT ON TABLE Students IS '';
+COMMENT ON COLUMN Students.StudentsID IS '';
+COMMENT ON COLUMN Students.GroupID IS '';
+COMMENT ON COLUMN Students.FullName IS '';
+
+CREATE INDEX idx_student_group ON Students(GroupID);
+
+=====================Журнал===============================
+CREATE TABLE Attendance
+    ( AttendanceID     NUMBER(8) NOT NULL, 
+	StudentID NUMBER(6) NOT NULL,
+	AttendDate DATE NOT NULL,
+	Status VARCHAR2(20) NOT NULL,
+	 Comment VARCHAR2(200),
+       CONSTRAINT  pk_Attendance PRIMARY KEY (AttendanceID) ,
+    	CONSTRAINT fk_Attendance_student FOREIGN KEY(StudentID) 
+		REFERENCES Students(StudentID) ON DELETE CASCADE,
+	CONSTRAINT chk_status CHECK(Status IN('Н','Б','+','ОП'))
+	
+    );
+
+COMMENT ON TABLE Attendance IS '';
+COMMENT ON COLUMN Attendance.AttendanceID IS '';
+COMMENT ON COLUMN Attendance.GroupID IS '';
+COMMENT ON COLUMN Attendance.FullName IS '';
+
+CREATE INDEX idx_Attendance_group ON Attendance(GroupID);
