@@ -1,0 +1,219 @@
+-- =====================================================
+-- Скрипт создания журнала посещаемости студентов
+-- для Oracle Database (SQL*Plus / SQL Developer)
+-- =====================================================
+
+-- Удаление старых объектов (если нужно начать заново)
+DROP TABLE Attendance;
+DROP TABLE Students;
+DROP TABLE Groups;
+DROP SEQUENCE seq_group;
+DROP SEQUENCE seq_student;
+DROP SEQUENCE seq_attendance;
+
+-- =====================================================
+-- 1. Таблица Groups (группы)
+-- =====================================================
+CREATE TABLE Groups (
+    GroupID     NUMBER(5)   NOT NULL,
+    GroupName   VARCHAR2(50) NOT NULL,
+    CONSTRAINT pk_group PRIMARY KEY (GroupID),
+    CONSTRAINT unq_groupname UNIQUE (GroupName)
+);
+
+COMMENT ON TABLE Groups IS 'Справочник учебных групп';
+COMMENT ON COLUMN Groups.GroupID IS 'Идентификатор группы (PK)';
+COMMENT ON COLUMN Groups.GroupName IS 'Название группы';
+
+-- =====================================================
+-- 2. Таблица Students (студенты)
+-- =====================================================
+CREATE TABLE Students (
+    StudentID   NUMBER(6)   NOT NULL,
+    FullName    VARCHAR2(100) NOT NULL,
+    GroupID     NUMBER(5)   NOT NULL,
+    CONSTRAINT pk_student PRIMARY KEY (StudentID),
+    CONSTRAINT fk_student_group FOREIGN KEY (GroupID)
+        REFERENCES Groups (GroupID) ON DELETE CASCADE
+);
+
+COMMENT ON TABLE Students IS 'Данные студентов';
+COMMENT ON COLUMN Students.StudentID IS 'Идентификатор студента (PK)';
+COMMENT ON COLUMN Students.FullName IS 'Полное имя студента';
+COMMENT ON COLUMN Students.GroupID IS 'Ссылка на группу (FK)';
+
+CREATE INDEX idx_student_group ON Students(GroupID);
+
+-- =====================================================
+-- 3. Таблица Attendance (посещаемость)
+-- =====================================================
+CREATE TABLE Attendance (
+    AttendanceID  NUMBER(8)   NOT NULL,
+    StudentID     NUMBER(6)   NOT NULL,
+    AttendDate    DATE        NOT NULL,
+    Status        VARCHAR2(20) NOT NULL,
+    Comment       VARCHAR2(200),
+    CONSTRAINT pk_attendance PRIMARY KEY (AttendanceID),
+    CONSTRAINT fk_attendance_student FOREIGN KEY (StudentID)
+        REFERENCES Students (StudentID) ON DELETE CASCADE,
+    CONSTRAINT chk_status CHECK (Status IN ('Присутствовал', 'Отсутствовал', 'Опоздал', 'Болел'))
+);
+
+COMMENT ON TABLE Attendance IS 'Журнал посещаемости';
+COMMENT ON COLUMN Attendance.AttendanceID IS 'Идентификатор записи (PK)';
+COMMENT ON COLUMN Attendance.StudentID IS 'Студент (FK)';
+COMMENT ON COLUMN Attendance.AttendDate IS 'Дата занятия';
+COMMENT ON COLUMN Attendance.Status IS 'Статус посещения';
+COMMENT ON COLUMN Attendance.Comment IS 'Примечание (например, причина отсутствия)';
+
+CREATE INDEX idx_attendance_student ON Attendance(StudentID);
+CREATE INDEX idx_attendance_date ON Attendance(AttendDate);
+
+-- =====================================================
+-- 4. Последовательности (sequences) для автоинкремента
+-- =====================================================
+CREATE SEQUENCE seq_group
+    START WITH 1
+    INCREMENT BY 1
+    NOCACHE
+    NOCYCLE;
+
+CREATE SEQUENCE seq_student
+    START WITH 1
+    INCREMENT BY 1
+    NOCACHE
+    NOCYCLE;
+
+CREATE SEQUENCE seq_attendance
+    START WITH 1
+    INCREMENT BY 1
+    NOCACHE
+    NOCYCLE;
+
+-- =====================================================
+-- 5. Триггеры для автоматического заполнения ID
+-- =====================================================
+CREATE OR REPLACE TRIGGER trg_bi_groups
+    BEFORE INSERT ON Groups
+    FOR EACH ROW
+BEGIN
+    IF :NEW.GroupID IS NULL THEN
+        SELECT seq_group.NEXTVAL INTO :NEW.GroupID FROM DUAL;
+    END IF;
+END;
+/
+
+CREATE OR REPLACE TRIGGER trg_bi_students
+    BEFORE INSERT ON Students
+    FOR EACH ROW
+BEGIN
+    IF :NEW.StudentID IS NULL THEN
+        SELECT seq_student.NEXTVAL INTO :NEW.StudentID FROM DUAL;
+    END IF;
+END;
+/
+
+CREATE OR REPLACE TRIGGER trg_bi_attendance
+    BEFORE INSERT ON Attendance
+    FOR EACH ROW
+BEGIN
+    IF :NEW.AttendanceID IS NULL THEN
+        SELECT seq_attendance.NEXTVAL INTO :NEW.AttendanceID FROM DUAL;
+    END IF;
+END;
+/
+
+-- =====================================================
+-- 6. Заполнение тестовыми данными
+-- =====================================================
+
+-- Добавляем группы (ID будут присвоены автоматически: 1,2,3)
+INSERT INTO Groups (GroupName) VALUES ('ИС-21');
+INSERT INTO Groups (GroupName) VALUES ('ПИ-32');
+INSERT INTO Groups (GroupName) VALUES ('БИ-13');
+
+-- Добавляем студентов (все 16 человек из вашего списка, относим к группе ИС-21, GroupID = 1)
+INSERT INTO Students (FullName, GroupID) VALUES ('Аббасова Айша Ахлимановна', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Алейник Григорий Сергеевич', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Дикий Марк Александрович', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Доценко Маргарита Алексеевна', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Захарян Мария Армановна', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Касьянов Руслан Владимирович', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Полпуров Артём Русланович', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Полякова Вероника Михайловна', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Рыбалко Евгения Игоревна', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Семергей Федор Анатольевич', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Сладкомедов Ярослав Романович', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Сохт Султан Капланович', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Телегина Алина Михайловна', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Теплова Анна Алексеевна', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Шевчук Егор Александрович', 1);
+INSERT INTO Students (FullName, GroupID) VALUES ('Шопин Елисей Елизарович', 1);
+
+-- Добавляем несколько записей посещаемости (примеры)
+INSERT INTO Attendance (StudentID, AttendDate, Status, Comment) 
+SELECT StudentID, DATE '2025-02-01', 'Присутствовал', NULL FROM Students WHERE FullName = 'Аббасова Айша Ахлимановна';
+
+INSERT INTO Attendance (StudentID, AttendDate, Status, Comment) 
+SELECT StudentID, DATE '2025-02-01', 'Присутствовал', NULL FROM Students WHERE FullName = 'Алейник Григорий Сергеевич';
+
+INSERT INTO Attendance (StudentID, AttendDate, Status, Comment) 
+SELECT StudentID, DATE '2025-02-01', 'Опоздал', 'Опоздал на 5 минут' FROM Students WHERE FullName = 'Дикий Марк Александрович';
+
+INSERT INTO Attendance (StudentID, AttendDate, Status, Comment) 
+SELECT StudentID, DATE '2025-02-03', 'Отсутствовал', 'По болезни' FROM Students WHERE FullName = 'Полякова Вероника Михайловна';
+
+INSERT INTO Attendance (StudentID, AttendDate, Status, Comment) 
+SELECT StudentID, DATE '2025-02-03', 'Присутствовал', NULL FROM Students WHERE FullName = 'Шопин Елисей Елизарович';
+
+-- Добавьте свои записи по аналогии (можно использовать цикл, но для простоты оставим так)
+COMMIT;
+
+-- =====================================================
+-- 7. Примеры полезных запросов
+-- =====================================================
+
+-- 7.1. Все группы
+SELECT * FROM Groups;
+
+-- 7.2. Список студентов с названиями групп
+SELECT s.StudentID, s.FullName, g.GroupName
+FROM Students s
+JOIN Groups g ON s.GroupID = g.GroupID
+ORDER BY g.GroupName, s.FullName;
+
+-- 7.3. Журнал посещаемости с подробностями
+SELECT 
+    a.AttendDate,
+    g.GroupName,
+    s.FullName,
+    a.Status,
+    a.Comment
+FROM Attendance a
+JOIN Students s ON a.StudentID = s.StudentID
+JOIN Groups g ON s.GroupID = g.GroupID
+ORDER BY a.AttendDate DESC, g.GroupName, s.FullName;
+
+-- 7.4. Сводка по группе ИС-21 за 01.02.2025
+SELECT 
+    s.FullName,
+    NVL(a.Status, 'Нет записи') AS Status,
+    a.Comment
+FROM Students s
+LEFT JOIN Attendance a ON s.StudentID = a.StudentID AND a.AttendDate = DATE '2025-02-01'
+WHERE s.GroupID = (SELECT GroupID FROM Groups WHERE GroupName = 'ИС-21')
+ORDER BY s.FullName;
+
+-- 7.5. Количество пропусков (статус 'Отсутствовал') по каждому студенту
+SELECT 
+    s.FullName,
+    COUNT(*) AS Absences
+FROM Students s
+JOIN Attendance a ON s.StudentID = a.StudentID
+WHERE a.Status = 'Отсутствовал'
+GROUP BY s.FullName
+ORDER BY Absences DESC;
+
+-- =====================================================
+-- Конец скрипта
+-- =====================================================
